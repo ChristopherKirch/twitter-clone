@@ -21,7 +21,6 @@ def connect(request):
     finally:
         connection.close()
 
-
 def create_app(database_path="social.db"):
     # Initialization waits until the server or TestClient starts this app.
     # Importing this module does not open the normal database.
@@ -42,8 +41,37 @@ def create_app(database_path="social.db"):
     # Add the five HTML routes here, before return app.
     # Use connect(request) whenever a route needs the database.
     # Use templates.TemplateResponse to render your HTML files.
+    @app.get("/login")
+    def Login (request: Request):
+        return templates.TemplateResponse(request=request,
+                               name="login.html", context={})
+
+    @app.get("/logout")
+    def Logout (request: Request):
+        return templates.TemplateResponse(request=request,
+                               name="logout.html", context={})
+
+    @app.get("/create_message")
+    def Create_Message (request: Request):
+        return templates.TemplateResponse(request=request,
+                               name="create_message.html", context={})
+
+    @app.get("/create_user")
+    def Create_user (request: Request):
+        return templates.TemplateResponse(request=request,
+                               name="create_user.html", context={})
+
+    @app.get("/")
+    def Home (request: Request):
+        with connect(request) as db:
+            rows = db.execute("""
+                SELECT messages.id, messages.message, messages.created_at, users.username, users.age
+                FROM messages
+                JOIN users ON messages.sender_id = users.id
+                ORDER BY messages.created_at DESC, messages.id DESC
+            """).fetchall()
+        return templates.TemplateResponse(request=request, name="index.html", context={"posts": rows})
 
     return app
-
 
 app = create_app()

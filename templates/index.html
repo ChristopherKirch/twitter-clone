@@ -1,1 +1,16 @@
-<!-- Extend base.html and add this page’s heading and content. -->
+{% extends 'base.html' %}
+{% block content %}
+<h2> Index </h2>
+<img src="/static/image.jpg" alt="CMC logo">
+{% for post in posts %}
+    <article data-message-id="{{ post['id'] }}">
+        {{ post['message'] }}
+        {{ post['username'] }}
+        {{post['age']}}
+        <time datetime="{{post['created_at'] }}">
+            {{post['created_at'] }}
+        </time>
+    </article>
+
+{% endfor %}
+{% endblock %}
