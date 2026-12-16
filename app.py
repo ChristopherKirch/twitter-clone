@@ -2,7 +2,9 @@
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 import sqlite3
-from fastapi import FastAPI, Request
+import secrets
+from fastapi import FastAPI, Request, Form
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from db_create import initialize_database
@@ -47,14 +49,33 @@ def create_app(database_path="social.db"):
                                name="login.html", context={})
 
     @app.get("/logout")
-    def Logout (request: Request):
-        return templates.TemplateResponse(request=request,
-                               name="logout.html", context={})
+    def Logout(request: Request):
+        token = request.cookies.get('session')
+        if token in sessions:
+            del sessions[token]
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie('session')
+        return response
 
     @app.get("/create_message")
     def Create_Message (request: Request):
         return templates.TemplateResponse(request=request,
                                name="create_message.html", context={})
+
+    @app.post("/create_message")
+    def create_message_submit(request: Request,
+                              message: str = Form('')):
+        token = request.cookies.get('session')
+        username = sessions.get(token)
+        if username is None:
+            return RedirectResponse("/login", status_code=303)
+        with connect(request) as db:
+            user = db.execute("SELECT id FROM users WHERE username = ?",
+                              [username]).fetchone()
+            db.execute("INSERT INTO messages (sender_id, message) VALUES (?, ?)",
+                       [user['id'], message])
+
+        return RedirectResponse("/", status_code=303)
 
     @app.get("/create_user")
     def Create_user (request: Request):
@@ -70,7 +91,50 @@ def create_app(database_path="social.db"):
                 JOIN users ON messages.sender_id = users.id
                 ORDER BY messages.created_at DESC, messages.id DESC
             """).fetchall()
-        return templates.TemplateResponse(request=request, name="index.html", context={"posts": rows})
+        token = request.cookies.get('session')
+        username = sessions.get(token)
+        return templates.TemplateResponse(request=request, name="index.html",
+                                          context={"posts": rows, "logged_in": username is not None})
+
+    @app.post("/create_user")
+    def create_user_submit(request: Request,
+                        username: str = Form(''),
+                        password: str = Form(''),
+                        confirm: str = Form('')):
+        if password != confirm:
+            return templates.TemplateResponse(request=request, name="create_user.html", context={"error": "passwords do not match"})
+
+        with connect(request) as db:
+            taken = db.execute("SELECT id FROM users WHERE username = ?",
+                            [username]).fetchone()
+            if taken is not None:
+                return templates.TemplateResponse(request=request, name="create_user.html", context={"error": "username taken"})
+
+            db.execute("INSERT INTO users (username, password) VALUES (?,?)",
+                    [username, password])
+
+        return RedirectResponse ("/login", status_code=303)
+
+
+    sessions = {}
+
+    @app.post("/login")
+    def login_subit(request: Request,
+                    username: str = Form(''),
+                    password: str = Form('')):
+        with connect(request) as db:
+            user = db.execute("SELECT id FROM users WHERE username = ? AND password = ?",
+                            [username, password]).fetchone()
+        if user is None:
+            return templates.TemplateResponse(request=request, name="login.html",
+                                            context={"error": "Wrong username and password"})
+
+        token = secrets.token_urlsafe(32)
+        sessions[token] = username
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie("session", token, httponly=True, samesite="lax")
+        return response
+
 
     return app
 

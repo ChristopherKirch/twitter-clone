@@ -10,11 +10,18 @@
   <h1>Site name</h1>
   <nav>
     <a href="/">Home</a>
-    <a href="/login">Login</a>
+    {% if logged_in %}
     <a href="/logout">Logout</a>
     <a href="/create_message">Create Message</a>
+    {% endif %}
+    {% else %}
+    <a href="/login">Login</a>
     <a href="/create_user">Create User</a>
+    {% endif %}
   </nav>
   {% block content %}{% endblock %}
 </body>
 </html>
+
+
+

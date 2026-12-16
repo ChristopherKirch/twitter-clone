@@ -1,3 +1,14 @@
 {% extends 'base.html' %}
 {% block content %}<h2>Log out</h2>
 {% endblock %}
+
+    @app.get("/logout")
+    def Logout(request: Request):
+        token = request.cookies.get('session')
+        if token in sessions:
+            del sessions[token]
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie('session')
+        return response
+
+{% endblock %}
