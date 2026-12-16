@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}<h2>Search</h2>
+
+<form action="/search" method="get">
+    <label>Search posts <input name="q"></label>
+    <button type="submit">Search</button>
+</form>
+
+{% for post in posts %}
+    <article data-message-id="{{ post['id'] }}">
+        {{ post['message'] | markdown | safe}} 
+        {{ post['username'] }}
+        <time datetime="{{post['created_at'] }}">{{post['created_at'] }}</time>
+    </article>
+{% endfor %}
+
+{% if not posts %}<p>No posts</p>{% endif %}
+{% endblock %}

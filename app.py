@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from db_create import initialize_database
+from markdown_it import MarkdownIt
 
 HERE = Path(__file__).resolve().parent
 
@@ -35,6 +36,8 @@ def create_app(database_path="social.db"):
     app.state.database_path = Path(database_path).resolve()
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
+    md = MarkdownIt("js-default")
+    templates.env.filters["markdown"] = md.render
 
     @app.get("/health")
     def health():
@@ -82,20 +85,6 @@ def create_app(database_path="social.db"):
         return templates.TemplateResponse(request=request,
                                name="create_user.html", context={})
 
-    @app.get("/")
-    def Home (request: Request):
-        with connect(request) as db:
-            rows = db.execute("""
-                SELECT messages.id, messages.message, messages.created_at, users.username, users.age
-                FROM messages
-                JOIN users ON messages.sender_id = users.id
-                ORDER BY messages.created_at DESC, messages.id DESC
-            """).fetchall()
-        token = request.cookies.get('session')
-        username = sessions.get(token)
-        return templates.TemplateResponse(request=request, name="index.html",
-                                          context={"posts": rows, "logged_in": username is not None})
-
     @app.post("/create_user")
     def create_user_submit(request: Request,
                         username: str = Form(''),
@@ -135,6 +124,37 @@ def create_app(database_path="social.db"):
         response.set_cookie("session", token, httponly=True, samesite="lax")
         return response
 
+    @app.get("/search")
+    def Search (request: Request):
+        q = request.query_params.get('q', '')
+        with connect(request) as db:
+            rows = db.execute("""
+                SELECT messages.id, messages.message, messages.created_at, users.username
+                FROM messages
+                JOIN users ON messages.sender_id = users.id
+                WHERE messages.message LIKE ?
+                ORDER BY messages.created_at DESC, messages.id DESC
+            """, ['%' + q + '%']).fetchall()
+        token = request.cookies.get('session')
+        username = sessions.get(token)
+        return templates.TemplateResponse(request=request, name="search.html",
+                                          context={"posts": rows, "logged_in": username is not None})
+
+    @app.get("/")
+    def Home (request: Request):
+        page = int(request.query_params.get('page', '1'))
+        with connect(request) as db:
+            rows = db.execute("""
+                SELECT messages.id, messages.message, messages.created_at, users.username
+                FROM messages
+                JOIN users ON messages.sender_id = users.id
+                ORDER BY messages.created_at DESC, messages.id DESC
+                LIMIT ? OFFSET ?
+            """, [50, (page - 1) * 50]).fetchall()
+        token = request.cookies.get('session')
+        username = sessions.get(token)
+        return templates.TemplateResponse(request=request, name="index.html",
+                                          context={"posts": rows, "logged_in": username is not None, "page": page})
 
     return app
 

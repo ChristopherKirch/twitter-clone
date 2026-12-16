@@ -4,7 +4,7 @@
 <img src="/static/image.jpg" alt="CMC logo">
 {% for post in posts %}
     <article data-message-id="{{ post['id'] }}">
-        {{ post['message'] }}
+        {{ post['message'] | markdown | safe}} 
         {{ post['username'] }}
         {{post['age']}}
         <time datetime="{{post['created_at'] }}">
@@ -13,6 +13,14 @@
     </article>
 
 {% endfor %}
+
+<nav>
+    {% if page > 1 %}
+        <a href="/?page={{ page - 1 }}">Previous</a>
+    {% endif %}
+    <a href="/?page={{ page + 1 }}">Next</a>
+</nav>
+
 {% endblock %}
 
 
