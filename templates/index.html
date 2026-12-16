@@ -2,11 +2,11 @@
 {% block content %}
 <h2> Index </h2>
 <img src="/static/image.jpg" alt="CMC logo">
+
 {% for post in posts %}
     <article data-message-id="{{ post['id'] }}">
         {{ post['message'] | markdown | safe}} 
-        {{ post['username'] }}
-        {{post['age']}}
+        <a href="/user/{{ post['username'] }}">{{ post['username'] }}</a>
         <time datetime="{{post['created_at'] }}">
             {{post['created_at'] }}
         </time>
@@ -22,5 +22,3 @@
 </nav>
 
 {% endblock %}
-
-

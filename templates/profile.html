@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}<h2>{{ profile_name }}</h2>
+<p>{{ description or "No description"}}</p>
+
+{% if is_owner %}
+<form action="/user/{{ profile_name }}" method="post">
+    <label>Description <textarea name="description"></textarea></label>
+    <button type="submit">Save</button>
+</form>
+{% endif %}
+
+{% for post in posts %}
+    <article data-message-id="{{ post['id'] }}">
+        {{ post['message'] | markdown | safe }}
+        {{ post['username'] }}
+        <time datetime="{{post['created_at'] }}">{{post['created_at'] }}</time>
+    </article>
+
+{% endfor %}
+{% if not posts %}<p>No posts</p>{% endif %}
+{% endblock %}
+

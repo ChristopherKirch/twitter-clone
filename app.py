@@ -62,8 +62,12 @@ def create_app(database_path="social.db"):
 
     @app.get("/create_message")
     def Create_Message (request: Request):
+        token = request.cookies.get('session')
+        username = sessions.get(token)
+        if username is None:
+            return RedirectResponse("/login", status_code=303)
         return templates.TemplateResponse(request=request,
-                               name="create_message.html", context={})
+                                          name="create_message.html", context={"logged_in": True})
 
     @app.post("/create_message")
     def create_message_submit(request: Request,
@@ -155,6 +159,40 @@ def create_app(database_path="social.db"):
         username = sessions.get(token)
         return templates.TemplateResponse(request=request, name="index.html",
                                           context={"posts": rows, "logged_in": username is not None, "page": page})
+
+    @app.get("/user/{username}")
+    def profile(request: Request, username: str):
+        with connect(request) as db:
+            user = db.execute("SELECT description FROM users WHERE username = ?",
+                              [username]).fetchone()
+            rows = db.execute("""
+                SELECT messages.id, messages.message, messages.created_at, users.username
+                FROM messages
+                JOIN users ON messages.sender_id = users.id
+                WHERE users.username = ?
+                ORDER by messages.created_at DESC, messages.id DESC
+            """, [username]).fetchall()
+        token = request.cookies.get('session')
+        current = sessions.get(token)
+        return templates.TemplateResponse(request=request, name="profile.html", context={
+            "posts": rows,
+            "description": user['description'] if user else None,
+            "profile_name": username,
+            "logged_in": current is not None,
+            "is_owner": current == username,
+        })
+
+    @app.post("/user/{username}")
+    def save_description(request: Request, username: str,
+                         description: str = Form('')):
+        token = request.cookies.get('session')
+        current = sessions.get(token)
+        if current != username:
+            return RedirectResponse("/login", status_code=303)
+        with connect(request) as db:
+            db.execute("UPDATE users SET description = ? WHERE username = ?",
+                       [description, username])
+        return RedirectResponse("/user/" + username, status_code=303)
 
     return app
 
